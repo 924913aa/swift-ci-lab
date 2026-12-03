@@ -9,6 +9,9 @@ final class AppState: ObservableObject {
     @Published var probeResults: [String: ProbeResult] = [:]
     @Published var integritySummaries: [String: String] = [:]
     @Published var banner: String?
+    @Published var installPhases: [String: ToolInstallPhase] = [:]
+    @Published var installProgress: [String: Double] = [:]
+    @Published var installNotes: [String: String] = [:]
 
     let roots: [URL] = RuntimeScanner.defaultRoots()
 
@@ -24,8 +27,32 @@ final class AppState: ObservableObject {
             RuntimeScanner().scan(roots: roots)
         }.value
         entries = scanned
+        RuntimeEnvironment.refreshCache(entries: scanned)
         lastScan = Date()
         isScanning = false
+    }
+
+    func install(_ package: ToolPackage) async {
+        if installPhases[package.id]?.isBusy == true { return }
+        installPhases[package.id] = .downloading
+        installProgress[package.id] = 0
+        installNotes[package.id] = "准备下载"
+        do {
+            try await ToolInstaller.install(package) { value, note in
+                Task { @MainActor in
+                    self.installProgress[package.id] = value
+                    self.installNotes[package.id] = note
+                }
+            }
+            installPhases[package.id] = .done
+            installProgress[package.id] = 1
+            installNotes[package.id] = "安装完成，已注入 PATH"
+            await rescan()
+        } catch {
+            installPhases[package.id] = .failed(error.localizedDescription)
+            installNotes[package.id] = error.localizedDescription
+            banner = "安装失败：\(error.localizedDescription)"
+        }
     }
 
     func probe(_ entry: RuntimeEntry) async {

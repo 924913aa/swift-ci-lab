@@ -118,7 +118,7 @@ enum ToolExecutor {
         let output = ProcessRunner.run(
             executable: "/bin/sh",
             arguments: ["-c", script],
-            environment: ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+            environment: RuntimeEnvironment.currentEnvironment()
         )
         var text = output.combined
         if output.exitCode != 0 { text = "exit \(output.exitCode)\n" + text }

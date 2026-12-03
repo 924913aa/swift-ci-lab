@@ -11,12 +11,17 @@ settings:
     TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_BITCODE: NO
     SWIFT_EMIT_LOC_STRINGS: NO
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: 0.9.19
 targets:
   MTA:
     type: application
     platform: iOS
     dependencies:
       - sdk: libsqlite3.tbd
+      - package: ZIPFoundation
     sources:
       - path: MTA
         excludes:

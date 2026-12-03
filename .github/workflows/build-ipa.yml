@@ -18,14 +18,6 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Restore toolchain
-        run: |
-          cat tools/p1.zip.* > /tmp/p1.zip
-          cat tools/p2.zip.* > /tmp/p2.zip
-          rm -rf /tmp/tools && mkdir -p /tmp/tools
-          unzip -q /tmp/p1.zip -d /tmp/tools
-          unzip -q /tmp/p2.zip -d /tmp/tools
-
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -47,23 +39,6 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_ENTITLEMENTS="" \
             build 2>&1 | tee ci/build.log
-
-      - name: Bundle tools
-        run: |
-          cd /tmp/tools/ExtractedTools
-          # 去重大文件，减小 IPA 体积
-          if [ "$(shasum -a 256 OLLVM/bin/clang | cut -d' ' -f1)" = "$(shasum -a 256 OLLVM/bin/clang++ | cut -d' ' -f1)" ]; then
-            rm -f OLLVM/bin/clang++ && ln -s clang OLLVM/bin/clang++
-          fi
-          LLVM_DIR=TheosRuntime/usr/lib/llvm-16/lib
-          if [ -f "$LLVM_DIR/libLLVM.dylib" ] && [ -f "$LLVM_DIR/libLLVM-16.dylib" ] && [ "$(shasum -a 256 "$LLVM_DIR/libLLVM.dylib" | cut -d' ' -f1)" = "$(shasum -a 256 "$LLVM_DIR/libLLVM-16.dylib" | cut -d' ' -f1)" ]; then
-            rm -f "$LLVM_DIR/libLLVM-16.dylib" && ln -s libLLVM.dylib "$LLVM_DIR/libLLVM-16.dylib"
-          fi
-          APP="$GITHUB_WORKSPACE/build/Build/Products/Release-iphoneos/MTA.app"
-          rm -rf "$APP/ManagedRuntimes"
-          mkdir -p "$APP/ManagedRuntimes"
-          cp -R /tmp/tools/ExtractedTools/. "$APP/ManagedRuntimes/"
-          du -sh "$APP/ManagedRuntimes"
 
       - name: Package IPA
         if: steps.build.outcome == 'success'
