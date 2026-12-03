@@ -33,15 +33,18 @@ enum ProcessRunner {
             return ProcessOutput(stdout: "", stderr: "pipe 创建失败", exitCode: -1)
         }
 
-        var actions = posix_spawn_file_actions_t()
+        // Xcode 26+ 把 posix_spawn_file_actions_t 导入为不透明指针，必须用可选指针声明。
+        var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
+        guard actions != nil else {
+            close(outPipe[0]); close(outPipe[1])
+            close(errPipe[0]); close(errPipe[1])
+            return ProcessOutput(stdout: "", stderr: "posix_spawn_file_actions_init 失败", exitCode: -1)
+        }
         posix_spawn_file_actions_adddup2(&actions, outPipe[1], STDOUT_FILENO)
         posix_spawn_file_actions_adddup2(&actions, errPipe[1], STDERR_FILENO)
         posix_spawn_file_actions_addclose(&actions, outPipe[0])
         posix_spawn_file_actions_addclose(&actions, errPipe[0])
-
-        var attr = posix_spawnattr_t()
-        posix_spawnattr_init(&attr)
 
         var argv: [UnsafeMutablePointer<CChar>?] = [strdup(executable)]
         for argument in arguments { argv.append(strdup(argument)) }
@@ -55,10 +58,9 @@ enum ProcessRunner {
         envp.append(nil)
 
         var pid: pid_t = 0
-        let result = posix_spawn(&pid, executable, &actions, &attr, &argv, &envp)
+        let result = posix_spawn(&pid, executable, &actions, nil, &argv, &envp)
 
         posix_spawn_file_actions_destroy(&actions)
-        posix_spawnattr_destroy(&attr)
         close(outPipe[1])
         close(errPipe[1])
 
