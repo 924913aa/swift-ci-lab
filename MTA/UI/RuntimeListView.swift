@@ -156,7 +156,7 @@ struct RuntimeListView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            ForEach(ToolCatalog.packages) { package in
+            ForEach(ToolPackages.packages) { package in
                 packageCard(package)
             }
         }
@@ -253,6 +253,46 @@ struct RuntimeListView: View {
         .glassCard()
     }
 
+    private var environmentCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "开发环境")
+
+            Text("Python、Node、CoreTools 独立可用；BuildTools、OLLVM 依赖 Theos；Theos 需要 clang-16、ld、ldid 与 iPhoneOS SDK。")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 6) {
+                Text("PATH")
+                    .font(Theme.monoSmall)
+                    .foregroundColor(Theme.cyan)
+                Text("\(RuntimeEnvironment.resolvedBinPaths(entries: state.entries).count) 个运行时 bin + 系统路径")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textSecondary)
+            }
+
+            if state.entries.isEmpty {
+                Text("未检测到 ManagedRuntimes 或 Documents/ExtractedTools")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.amber)
+            }
+
+            ForEach(state.entries.filter { !RuntimeEnvironment.dependencyNotes(for: $0, all: state.entries).isEmpty }) { entry in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entry.displayName)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Theme.textPrimary)
+                    ForEach(RuntimeEnvironment.dependencyNotes(for: entry, all: state.entries), id: \.self) { note in
+                        Text("· \(note)")
+                            .font(.system(size: 11))
+                            .foregroundColor(Theme.amber)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
     private var footer: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(state.lastScan == nil ? "尚未扫描" : "上次扫描 \(state.lastScan!.formatted(date: .omitted, time: .standard))")
@@ -322,45 +362,6 @@ struct RuntimeCard: View {
         }
     }
 
-    private var environmentCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "开发环境")
 
-            Text("Python、Node、CoreTools 独立可用；BuildTools、OLLVM 依赖 Theos；Theos 需要 clang-16、ld、ldid 与 iPhoneOS SDK。")
-                .font(.system(size: 12))
-                .foregroundColor(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 6) {
-                Text("PATH")
-                    .font(Theme.monoSmall)
-                    .foregroundColor(Theme.cyan)
-                Text("\(RuntimeEnvironment.resolvedBinPaths(entries: state.entries).count) 个运行时 bin + 系统路径")
-                    .font(.system(size: 11))
-                    .foregroundColor(Theme.textSecondary)
-            }
-
-            if state.entries.isEmpty {
-                Text("未检测到 ManagedRuntimes 或 Documents/ExtractedTools")
-                    .font(.system(size: 11))
-                    .foregroundColor(Theme.amber)
-            }
-
-            ForEach(state.entries.filter { !RuntimeEnvironment.dependencyNotes(for: $0, all: state.entries).isEmpty }) { entry in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(entry.displayName)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Theme.textPrimary)
-                    ForEach(RuntimeEnvironment.dependencyNotes(for: entry, all: state.entries), id: \.self) { note in
-                        Text("· \(note)")
-                            .font(.system(size: 11))
-                            .foregroundColor(Theme.amber)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-    }
 
 }

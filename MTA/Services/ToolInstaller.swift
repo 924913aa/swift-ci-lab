@@ -20,7 +20,7 @@ struct ToolPackage: Identifiable, Hashable {
     var fileName: String { "\(id).zip" }
 }
 
-enum ToolCatalog {
+enum ToolPackages {
     private static let rawBase = "https://raw.githubusercontent.com/924913aa/swift-ci-lab/main/tools"
 
     /// 基础包：Python / Node / CoreTools / BuildTools / ReverseTools / OLLVM / Codex CLI
