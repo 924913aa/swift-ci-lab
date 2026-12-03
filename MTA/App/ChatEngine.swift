@@ -18,6 +18,7 @@ final class ChatEngine: ObservableObject {
 
     private let provider = OpenAIProvider()
     private let store = ChatStore()
+    private let permissions = PermissionStore.shared
     private var currentTask: Task<Void, Never>?
     private var approvalResult: Bool?
 
@@ -26,6 +27,10 @@ final class ChatEngine: ObservableObject {
         conversations = store.loadAll()
         if let saved = conversations.first {
             conversation = saved
+        }
+        permissions.setConversation(id: conversation.id, mode: conversation.permissionMode)
+        if let dbError = permissions.lastError {
+            errorText = "权限数据库不可用：\(dbError)。权限模式将无法追溯，请检查 Application Support 目录。"
         }
     }
 
@@ -49,7 +54,8 @@ final class ChatEngine: ObservableObject {
     func setPermissionMode(_ mode: SessionPermissionMode) {
         guard conversation.permissionMode != mode else { return }
         conversation.permissionMode = mode
-        conversation.messages.append(ChatMessage(
+        permissions.setConversation(id: conversation.id, mode: mode)
+        appendMessage(ChatMessage(
             role: .system,
             content: "[系统] 本会话权限已切换为\(mode.title)模式。"
         ))
@@ -63,6 +69,7 @@ final class ChatEngine: ObservableObject {
         conversation = Conversation()
         streamText = ""
         errorText = nil
+        permissions.setConversation(id: conversation.id, mode: conversation.permissionMode)
     }
 
     func open(_ target: Conversation) {
@@ -70,6 +77,7 @@ final class ChatEngine: ObservableObject {
         conversation = target
         streamText = ""
         errorText = nil
+        permissions.setConversation(id: target.id, mode: target.permissionMode)
     }
 
     func delete(_ target: Conversation) {
@@ -107,9 +115,11 @@ final class ChatEngine: ObservableObject {
             conversation.title = String(trimmed.prefix(18))
         }
         if !conversation.messages.contains(where: { $0.role == .system }) {
-            conversation.messages.insert(ChatMessage(role: .system, content: Self.systemPrompt), at: 0)
+            let prompt = ChatMessage(role: .system, content: Self.systemPrompt)
+            conversation.messages.insert(prompt, at: 0)
+            permissions.record(message: prompt, conversationID: conversation.id, mode: conversation.permissionMode)
         }
-        conversation.messages.append(ChatMessage(role: .user, content: trimmed))
+        appendMessage(ChatMessage(role: .user, content: trimmed))
         persist()
         await runLoop(depth: 0)
     }
@@ -165,7 +175,7 @@ final class ChatEngine: ObservableObject {
         }
 
         if !assistantText.isEmpty || !calls.isEmpty {
-            conversation.messages.append(ChatMessage(
+            appendMessage(ChatMessage(
                 role: .assistant,
                 content: assistantText,
                 toolCalls: calls.isEmpty ? nil : calls
@@ -189,14 +199,14 @@ final class ChatEngine: ObservableObject {
                     permissionAlert = true
                     errorText = outcome.text
                 }
-                conversation.messages.append(ChatMessage(
+                appendMessage(ChatMessage(
                     role: .tool,
                     content: outcome.text,
                     toolCallID: call.id,
                     toolName: call.name
                 ))
             } else {
-                conversation.messages.append(ChatMessage(
+                appendMessage(ChatMessage(
                     role: .tool,
                     content: "用户拒绝执行此工具调用。",
                     toolCallID: call.id,
@@ -228,7 +238,13 @@ final class ChatEngine: ObservableObject {
         pendingApproval = nil
     }
 
+    private func appendMessage(_ message: ChatMessage) {
+        conversation.messages.append(message)
+        permissions.record(message: message, conversationID: conversation.id, mode: conversation.permissionMode)
+    }
+
     private func persist() {
+        permissions.setConversation(id: conversation.id, mode: conversation.permissionMode)
         conversation.updatedAt = Date()
         conversation.model = config.model
         store.save(conversation)

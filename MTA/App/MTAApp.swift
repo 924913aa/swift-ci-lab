@@ -7,13 +7,18 @@ struct MTAApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RuntimeListView()
-                .environmentObject(state)
-                .environmentObject(chat)
-                .preferredColorScheme(.dark)
-                .task {
-                    if state.entries.isEmpty { await state.rescan() }
-                }
+            TabView {
+                ChatView()
+                    .tabItem { Label("对话", systemImage: "bubble.left.and.bubble.right.fill") }
+                RuntimeListView()
+                    .tabItem { Label("运行时", systemImage: "square.stack.3d.up.fill") }
+            }
+            .environmentObject(state)
+            .environmentObject(chat)
+            .preferredColorScheme(.dark)
+            .task {
+                if state.entries.isEmpty { await state.rescan() }
+            }
         }
     }
 }

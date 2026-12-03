@@ -64,6 +64,9 @@ struct ChatView: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 12) {
+                                if engine.conversation.messages.filter({ $0.role != .system }).isEmpty, engine.streamText.isEmpty {
+                                    welcomeCard
+                                }
                                 ForEach(engine.conversation.messages.filter { $0.role != .system }) { message in
                                     messageView(message).id(message.id)
                                 }
@@ -300,4 +303,88 @@ struct ChatView: View {
     private var canSend: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    private var welcomeCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Image(systemName: "terminal.fill")
+                    .foregroundColor(Theme.cyan)
+                Text("MT AGENT / ON-DEVICE")
+                    .font(Theme.monoSmall)
+                    .foregroundColor(Theme.cyan.opacity(0.9))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("能动手的编码助手")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundColor(Theme.textPrimary)
+                Text("连上模型后直接对话。需要时我会调用工具读写文件、执行命令，并把每一步结果交给你看。")
+                    .font(.system(size: 13))
+                    .foregroundColor(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(engine.hasKey ? Theme.cyan : Theme.amber)
+                    .frame(width: 6, height: 6)
+                Text(engine.hasKey ? "模型已配置 · \(engine.config.model)" : "还没配置模型，先填 Base URL 和 API Key")
+                    .font(.system(size: 12))
+                    .foregroundColor(engine.hasKey ? Theme.textSecondary : Theme.amber)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    showSettings = true
+                } label: {
+                    Label(engine.hasKey ? "模型设置" : "配置模型", systemImage: "bolt.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Capsule().fill(Theme.cyan.opacity(0.16)))
+                        .overlay(Capsule().strokeBorder(Theme.cyan.opacity(0.5), lineWidth: 1))
+                }
+                .foregroundColor(Theme.cyan)
+
+                Button {
+                    engine.newConversation()
+                } label: {
+                    Label("新会话", systemImage: "plus.bubble")
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Capsule().fill(Color.white.opacity(0.06)))
+                }
+                .foregroundColor(Theme.textSecondary)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("可以先试试")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textSecondary.opacity(0.8))
+                ForEach(["检查本机已安装的运行时", "写一个 SwiftUI 登录页", "解释这段报错并给修复方案"], id: \.self) { prompt in
+                    Button {
+                        draft = prompt
+                        inputFocused = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 10))
+                                .foregroundColor(Theme.cyan.opacity(0.8))
+                            Text(prompt)
+                                .font(.system(size: 13))
+                                .foregroundColor(Theme.textPrimary)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.05)))
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .glassCard(padding: 18)
+    }
+
 }
