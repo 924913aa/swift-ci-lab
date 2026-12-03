@@ -10,13 +10,21 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Restore toolchain
+        run: |
+          cat tools/p1.zip.* > /tmp/p1.zip
+          cat tools/p2.zip.* > /tmp/p2.zip
+          rm -rf /tmp/tools && mkdir -p /tmp/tools
+          unzip -q /tmp/p1.zip -d /tmp/tools
+          unzip -q /tmp/p2.zip -d /tmp/tools
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -39,6 +47,13 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_ENTITLEMENTS="" \
             build 2>&1 | tee ci/build.log
+
+      - name: Bundle tools
+        run: |
+          APP=build/Build/Products/Release-iphoneos/MTA.app
+          rm -rf "$APP/ManagedRuntimes"
+          mkdir -p "$APP/ManagedRuntimes"
+          cp -R /tmp/tools/ExtractedTools/. "$APP/ManagedRuntimes/"
 
       - name: Package IPA
         if: steps.build.outcome == 'success'
