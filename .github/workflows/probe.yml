@@ -1,0 +1,44 @@
+name: Probe
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Touch marker
+        run: |
+          mkdir -p ci
+          date -u > ci/probe.txt
+          echo "runner ok" >> ci/probe.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
+          git add ci/probe.txt
+          git commit -m "ci: probe [skip ci]" || echo "no change"
+          git push || echo "push failed"
+
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report macOS runner
+        run: |
+          mkdir -p ci
+          sw_vers > ci/macos.txt
+          xcodebuild -version >> ci/macos.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
+          git add ci/macos.txt
+          git commit -m "ci: macos probe [skip ci]" || echo "no change"
+          git push || echo "push failed"
