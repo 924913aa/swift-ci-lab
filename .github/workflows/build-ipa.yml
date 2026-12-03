@@ -59,7 +59,7 @@ jobs:
           if [ -f "$LLVM_DIR/libLLVM.dylib" ] && [ -f "$LLVM_DIR/libLLVM-16.dylib" ] && [ "$(shasum -a 256 "$LLVM_DIR/libLLVM.dylib" | cut -d' ' -f1)" = "$(shasum -a 256 "$LLVM_DIR/libLLVM-16.dylib" | cut -d' ' -f1)" ]; then
             rm -f "$LLVM_DIR/libLLVM-16.dylib" && ln -s libLLVM.dylib "$LLVM_DIR/libLLVM-16.dylib"
           fi
-          APP=build/Build/Products/Release-iphoneos/MTA.app
+          APP="$GITHUB_WORKSPACE/build/Build/Products/Release-iphoneos/MTA.app"
           rm -rf "$APP/ManagedRuntimes"
           mkdir -p "$APP/ManagedRuntimes"
           cp -R /tmp/tools/ExtractedTools/. "$APP/ManagedRuntimes/"
