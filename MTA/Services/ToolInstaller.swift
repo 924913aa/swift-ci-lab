@@ -163,11 +163,9 @@ struct ToolInstaller {
                 continue
             }
             progress(Double(completed) / total, "下载第 \(index + 1)/\(package.parts.count) 卷")
-            _ = try await RuntimeDownloader().download(remote: remote, to: destination) { value in
-                let done = completed + Int64(Double(expected) * value)
-                progress(min(0.95, Double(done) / total), "下载第 \(index + 1)/\(package.parts.count) 卷")
-            }
+            try await fetchPart(remote, to: destination)
             completed += expected
+            progress(min(0.95, Double(completed) / total), "第 \(index + 1)/\(package.parts.count) 卷完成")
         }
 
         // 2. 合并
@@ -226,6 +224,31 @@ struct ToolInstaller {
         try? fm.removeItem(at: work)
         RuntimeEnvironment.refreshCache(entries: RuntimeScanner().scan(roots: RuntimeScanner.defaultRoots()))
         progress(1, "安装完成")
+    }
+
+    private static func fetchPart(_ remote: URL, to destination: URL) async throws {
+        var candidates = [remote]
+        for prefix in RuntimeDownloader().proxyPrefixes {
+            if let proxied = URL(string: prefix + remote.absoluteString) { candidates.append(proxied) }
+        }
+        var lastError: Error = DownloadError.noData
+        for candidate in candidates {
+            do {
+                var request = URLRequest(url: candidate)
+                request.timeoutInterval = 600
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                    throw DownloadError.badStatus((response as? HTTPURLResponse)?.statusCode ?? -1)
+                }
+                guard !data.isEmpty else { throw DownloadError.noData }
+                try? FileManager.default.removeItem(at: destination)
+                try data.write(to: destination, options: .atomic)
+                return
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
     }
 
     private static func preparePermissions(root: URL, package: ToolPackage) {
