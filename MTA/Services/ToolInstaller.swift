@@ -242,8 +242,9 @@ struct ToolInstaller {
     }
 
     private static func signExecutables(root: URL, package: ToolPackage) {
-        guard let ldid = Bundle.main.url(forResource: "ldid", withExtension: nil) else { return }
+        guard let ldid = Bundle.main.url(forResource: "ldid", withExtension: "bin") else { return }
         let fm = FileManager.default
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ldid.path)
         guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]) else { return }
         for case let url as URL in enumerator {
             guard isMachO(url) else { continue }
